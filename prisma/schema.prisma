@@ -1,8 +1,144 @@
 generator client {
   provider = "prisma-client"
-  output   = "../../node_modules/.prisma/client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "sqlite"
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("student")
+  avatar    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  quizzes       Quiz[]
+  questionBanks QuestionBank[]
+  quizResults   QuizResult[]
+  participants  Participant[]
+}
+
+model Quiz {
+  id          String   @id @default(uuid())
+  title       String
+  topic       String
+  description String?
+  duration    Int
+  difficulty  String   @default("medium")
+  status      String   @default("draft")
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  teacherId   String
+  teacher     User     @relation(fields: [teacherId], references: [id])
+
+  questions Question[]
+  sessions  QuizSession[]
+  results   QuizResult[]
+}
+
+model QuestionBank {
+  id        String   @id @default(uuid())
+  title     String
+  topic     String
+  difficulty String  @default("medium")
+  category  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  teacherId String
+  teacher   User     @relation(fields: [teacherId], references: [id])
+
+  questions Question[]
+}
+
+model Question {
+  id             String   @id @default(uuid())
+  text           String
+  type           String   @default("multiple_choice")
+  optionA        String
+  optionB        String
+  optionC        String?
+  optionD        String?
+  correctAnswer  String
+  explanation    String?
+  difficulty     String   @default("medium")
+  topic          String?
+  points         Int      @default(100)
+  timeLimit      Int?
+  createdAt      DateTime @default(now())
+  quizId         String?
+  quiz           Quiz?    @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  questionBankId String?
+  questionBank   QuestionBank? @relation(fields: [questionBankId], references: [id], onDelete: SetNull)
+
+  responses Response[]
+}
+
+model QuizSession {
+  id                   String   @id @default(uuid())
+  gamePin              String   @unique
+  status               String   @default("waiting")
+  currentQuestionIndex Int      @default(0)
+  startedAt            DateTime?
+  endedAt              DateTime?
+  createdAt            DateTime @default(now())
+  quizId               String
+  quiz                 Quiz     @relation(fields: [quizId], references: [id])
+
+  participants Participant[]
+}
+
+model Participant {
+  id          String   @id @default(uuid())
+  displayName String
+  joinedAt    DateTime @default(now())
+  isActive    Boolean  @default(true)
+  totalScore  Int      @default(0)
+  rank        Int?
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  sessionId   String
+  session     QuizSession @relation(fields: [sessionId], references: [id])
+  responses   Response[]
+
+  @@unique([sessionId, displayName])
+}
+
+model Response {
+  id             String   @id @default(uuid())
+  selectedAnswer String?
+  isCorrect      Boolean?
+  score          Int      @default(0)
+  responseTime   Int
+  answeredAt     DateTime @default(now())
+  answerChanges  Int      @default(0)
+  questionId     String
+  question       Question @relation(fields: [questionId], references: [id])
+  participantId  String
+  participant    Participant @relation(fields: [participantId], references: [id])
+}
+
+model QuizResult {
+  id             String   @id @default(uuid())
+  totalQuestions Int
+  correctAnswers Int
+  wrongAnswers   Int
+  unanswered     Int
+  accuracy       Float
+  totalScore     Int
+  rank           Int
+  avgResponseTime Float
+  speedCategory  String?
+  whatIfScore    Int?
+  whatIfRank     Int?
+  createdAt      DateTime @default(now())
+  quizId         String
+  quiz           Quiz     @relation(fields: [quizId], references: [id])
+  userId         String?
+  user           User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
 }
